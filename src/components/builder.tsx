@@ -72,20 +72,19 @@ export function Builder() {
     }));
   }
 
-  async function runApproved() {
-    if (!plan) return;
+  async function executePlan(p: Plan) {
     setExecuting(true);
     setError(null);
     try {
       const res = await fetch("/api/execute", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ plan, settings }),
+        body: JSON.stringify({ plan: p, settings }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Execution failed");
       setResult(data);
-      setPlan((p) => (p ? { ...p, steps: data.steps } : p));
+      setPlan((prev) => (prev ? { ...prev, steps: data.steps } : prev));
       track("core_action_completed", { violations: data.violations });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Execution failed");
@@ -93,6 +92,25 @@ export function Builder() {
     } finally {
       setExecuting(false);
     }
+  }
+
+  function runApproved() {
+    if (plan) executePlan(plan);
+  }
+
+  // Retry re-approves previously failed/blocked steps (e.g. after fixing settings) so
+  // they run again; already-executed steps stay executed and are skipped by the executor
+  // (no double side effects).
+  function retry() {
+    if (!plan) return;
+    const reset: Plan = {
+      ...plan,
+      steps: plan.steps.map((s) =>
+        s.status === "failed" || s.status === "blocked" ? { ...s, status: "approved" } : s
+      ),
+    };
+    setPlan(reset);
+    executePlan(reset);
   }
 
   const approvedCount = plan?.steps.filter((s) => s.status === "approved").length ?? 0;
@@ -159,7 +177,7 @@ export function Builder() {
         ) : null}
 
         {/* Result: audit + failure/rollback */}
-        {result ? <ResultPanel result={result} failed={!!failed} onRetry={runApproved} /> : null}
+        {result ? <ResultPanel result={result} failed={!!failed} onRetry={retry} /> : null}
       </div>
 
       {/* Safety settings */}
