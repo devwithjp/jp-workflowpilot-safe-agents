@@ -5,6 +5,7 @@ import type { AuditEntry, ExecutionResult, Plan, PlanStep, Risk, SafetySettings,
 import { toolDefs, toolList, ALL_TOOLS } from "@/lib/tools";
 import { sampleGoals } from "@/lib/site";
 import { track } from "@/lib/analytics";
+import { apiPath } from "@/lib/base";
 
 const riskChip: Record<Risk, string> = {
   high: "bg-accent text-accent-fg",
@@ -41,7 +42,7 @@ export function Builder() {
     setPlan(null);
     track("demo_started", {});
     try {
-      const res = await fetch("/api/plan", {
+      const res = await fetch(apiPath("/api/plan"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ goal: g, mode: "mock" }),
@@ -76,7 +77,7 @@ export function Builder() {
     setExecuting(true);
     setError(null);
     try {
-      const res = await fetch("/api/execute", {
+      const res = await fetch(apiPath("/api/execute"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ plan: p, settings }),
