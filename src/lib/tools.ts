@@ -23,6 +23,7 @@ export const toolDefs: Record<ToolName, ToolDef> = {
     risk: "medium",
     args: [
       { key: "title", label: "Title" },
+      { key: "description", label: "Description" },
       { key: "priority", label: "Priority" },
     ],
   },

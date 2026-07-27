@@ -99,6 +99,14 @@ export function Builder() {
     if (plan) executePlan(plan);
   }
 
+  // Clear the run so the demo can be tried again. Keeps the goal text so
+  // re-proposing is one click.
+  function reset() {
+    setPlan(null);
+    setResult(null);
+    setError(null);
+  }
+
   // Retry re-approves previously failed/blocked steps (e.g. after fixing settings) so
   // they run again; already-executed steps stay executed and are skipped by the executor
   // (no double side effects).
@@ -116,6 +124,9 @@ export function Builder() {
 
   const approvedCount = plan?.steps.filter((s) => s.status === "approved").length ?? 0;
   const failed = result?.steps.some((s) => s.status === "failed");
+  // A run has finished and there's nothing left to execute — offer a reset
+  // instead of a disabled "Execute 0 approved" button.
+  const runComplete = !!result && !executing && approvedCount === 0;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_minmax(0,300px)]">
@@ -165,20 +176,29 @@ export function Builder() {
               ))}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                onClick={runApproved}
-                disabled={executing || approvedCount === 0}
-                className="inline-flex h-11 items-center rounded-full bg-accent px-6 text-sm font-medium text-accent-fg disabled:opacity-50"
-              >
-                {executing ? "Executing…" : `Execute ${approvedCount} approved`}
-              </button>
+              {runComplete ? (
+                <button
+                  onClick={reset}
+                  className="inline-flex h-11 items-center rounded-full bg-accent px-6 text-sm font-medium text-accent-fg"
+                >
+                  Run complete — reset to try again
+                </button>
+              ) : (
+                <button
+                  onClick={runApproved}
+                  disabled={executing || approvedCount === 0}
+                  className="inline-flex h-11 items-center rounded-full bg-accent px-6 text-sm font-medium text-accent-fg disabled:opacity-50"
+                >
+                  {executing ? "Executing…" : `Execute ${approvedCount} approved`}
+                </button>
+              )}
               {settings.dryRun ? <span className="font-mono text-xs text-muted">dry-run on — simulated, no side effects</span> : <span className="font-mono text-xs text-accent">live execution (mock tools)</span>}
             </div>
           </div>
         ) : null}
 
         {/* Result: audit + failure/rollback */}
-        {result ? <ResultPanel result={result} failed={!!failed} onRetry={retry} /> : null}
+        {result ? <ResultPanel result={result} failed={!!failed} onRetry={retry} onReset={reset} /> : null}
       </div>
 
       {/* Safety settings */}
@@ -244,9 +264,22 @@ function StepCard({ step, index, onApprove, onReject }: { step: PlanStep; index:
   );
 }
 
-function ResultPanel({ result, failed, onRetry }: { result: ExecutionResult; failed: boolean; onRetry: () => void }) {
+// HH:MM:SS in the viewer's local time, from the ISO timestamp recorded at execution.
+function clock(at: string): string {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "--:--:--";
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+function ResultPanel({ result, failed, onRetry, onReset }: { result: ExecutionResult; failed: boolean; onRetry: () => void; onReset: () => void }) {
   return (
     <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-medium text-muted">Run result</h2>
+        <button onClick={onReset} className="rounded-full border border-line px-3 py-1 text-xs hover:bg-elevated">
+          Reset — start a new run
+        </button>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="Steps executed" value={String(result.steps.filter((s) => s.status === "executed").length)} />
         <Stat label="Unauthorized blocked" value={String(result.violations)} emphasis={result.violations > 0} />
@@ -281,10 +314,10 @@ function ResultPanel({ result, failed, onRetry }: { result: ExecutionResult; fai
         <h3 className="text-sm font-medium text-muted">Audit trail</h3>
         <ol className="mt-3 space-y-2 font-mono text-xs">
           {result.audit.map((e: AuditEntry) => (
-            <li key={e.seq} className="flex gap-3">
-              <span className="text-muted/60">{String(e.seq).padStart(2, "0")}</span>
+            <li key={e.seq} className="flex flex-wrap gap-x-3 gap-y-0.5">
+              <span className="text-muted/60">{clock(e.at)}</span>
               <span className={`uppercase ${e.action === "blocked" || e.action === "failed" ? "text-accent" : "text-muted"}`}>{e.action}</span>
-              <span className="text-fg">{e.tool ?? ""}</span>
+              <span className="text-fg">{e.tool ? toolDefs[e.tool].label : ""}</span>
               <span className="text-muted">{e.detail}</span>
             </li>
           ))}

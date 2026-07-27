@@ -48,6 +48,7 @@ export type SafetySettings = {
 
 export type AuditEntry = {
   seq: number;
+  at: string; // ISO timestamp recorded at execution time
   action: "proposed" | "approved" | "rejected" | "executed" | "failed" | "blocked" | "rolled_back";
   stepId?: string;
   tool?: ToolName;

@@ -7,7 +7,8 @@ import { runTool, rollbackFor } from "./tools";
 export function execute(plan: Plan, settings: SafetySettings): ExecutionResult {
   const audit: AuditEntry[] = [];
   let seq = 0;
-  const log = (e: Omit<AuditEntry, "seq">) => audit.push({ seq: seq++, ...e });
+  const log = (e: Omit<AuditEntry, "seq" | "at">) =>
+    audit.push({ seq: seq++, at: new Date().toISOString(), ...e });
   let violations = 0;
   const rollbackSuggestions: string[] = [];
 
